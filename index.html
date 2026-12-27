@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulador de Ambiente Convectivo | TempoOeste</title>
+<meta name="description" content="Monte uma sondagem atmosférica, edite o Skew-T e o hodógrafo com o mouse e veja como mudam CAPE, cisalhamento, SCP, STP e os perigos das tempestades. Ferramenta didática do TempoOeste.">
+<meta property="og:title" content="Simulador de Ambiente Convectivo | TempoOeste">
+<meta property="og:description" content="Edite uma sondagem e veja que tipo de tempestade o ambiente favorece.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://tempooeste.github.io/">
+<meta property="og:image" content="https://tempooeste.github.io/logo-tempooeste.png">
+<link rel="canonical" href="https://tempooeste.github.io/">
+<meta property="og:locale" content="pt_BR">
+<link rel="icon" type="image/png" href="logo-tempooeste.png">
+<style>
+:root{color-scheme:dark;
+  --bg:#0c1117;--surface:#121922;--raised:#1a232e;--line:#263140;--line2:#364456;
+  --ink:#e9eef4;--ink2:#a3b0bf;--accent:#5aa5f2;
+  --good:#0aac23;--warning:#fbb315;--serious:#f18a59;--critical:#dc3c3d}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+h1,h2,h3,p{margin:0}
+h1{font-size:17px;font-weight:650}
+h2{font-size:15px;font-weight:650}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.sec{color:var(--ink2)}
+.small{font-size:12px}
+.num{font-variant-numeric:tabular-nums}
+
+.bar{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:10px 20px;border-bottom:1px solid var(--line);background:var(--surface)}
+.bar .title{margin-right:auto;display:flex;align-items:center;gap:12px}
+.bar .title img{flex:none}
+h1 span{font-weight:450;color:var(--ink2);margin-left:6px}
+.group{display:flex;gap:6px;flex-wrap:wrap}
+.btn{background:var(--raised);border:1px solid var(--line2);border-radius:6px;padding:5px 11px;font-size:13px;white-space:nowrap}
+.btn:hover:not(:disabled){border-color:var(--accent)}
+.btn:disabled{opacity:.4;cursor:default}
+.btn[aria-pressed=true]{background:#1d3a59;border-color:var(--accent)}
+.seg{display:inline-flex;border:1px solid var(--line2);border-radius:6px;overflow:hidden}
+.seg button{border:0;background:var(--raised);padding:5px 11px;font-size:13px;white-space:nowrap}
+.seg button+button{border-left:1px solid var(--line2)}
+.seg button[aria-pressed=true]{background:#1d3a59}
+.seg button:focus-visible{outline-offset:-2px}
+
+.app{display:grid;grid-template-columns:320px minmax(0,1fr)}
+.side{border-right:1px solid var(--line);background:var(--surface);position:sticky;top:0;height:100vh;overflow-y:auto;padding:14px 18px 40px}
+.side h2{margin-bottom:8px}
+.presets{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.presets .btn{text-align:left;overflow:hidden;text-overflow:ellipsis}
+#preset-note{min-height:3em;margin:8px 0 4px}
+details.sect{border-top:1px solid var(--line);padding:10px 0}
+details.sect summary{cursor:pointer;font-weight:600}
+.ctl{padding:9px 0 2px}
+.ctl .row{display:flex;align-items:center;gap:6px;font-size:13px}
+.ctl label{flex:1}
+.ctl input[type=number]{width:66px;background:var(--bg);border:1px solid var(--line2);border-radius:4px;padding:1px 5px;text-align:right;font-variant-numeric:tabular-nums;appearance:textfield;-moz-appearance:textfield}
+.ctl input[type=number]::-webkit-inner-spin-button{display:none}
+.ctl .unit{width:44px;color:var(--ink2);font-size:12px}
+.ctl input[type=range]{width:100%;accent-color:var(--accent);margin:5px 0 0;display:block;cursor:pointer}
+.manual{background:#1d2c3d;border-radius:6px;padding:8px 10px;margin:10px 0;display:flex;gap:10px;align-items:center;justify-content:space-between;font-size:13px}
+[hidden]{display:none!important}
+
+.main{padding:18px 22px 40px;min-width:0}
+.verdict{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px 36px;align-items:start;padding-bottom:18px}
+.verdict .mode{font-size:27px;line-height:1.2;font-weight:680;letter-spacing:-.015em;text-wrap:balance}
+.verdict .why{margin-top:5px;max-width:72ch;color:var(--ink2)}
+.stat .v{font-size:27px;line-height:1.2;font-weight:680;white-space:nowrap}
+.stat .l{font-size:12px;color:var(--ink2);white-space:nowrap}
+
+.charts{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:8px;min-width:0}
+.ph{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:space-between;padding:10px 14px}
+canvas{display:block;width:100%}
+#skew,#hodo{height:540px;cursor:crosshair}
+.legend{display:flex;flex-wrap:wrap;gap:3px 14px;padding:8px 14px 11px;font-size:12px;color:var(--ink2)}
+.legend i{display:inline-block;width:16px;height:0;border-top:3px solid;margin-right:5px;vertical-align:middle}
+.legend i.d{border-top-style:dashed;border-top-width:2px}
+.legend i.box{height:10px;border:0}
+.readout{position:sticky;top:0;z-index:2;display:flex;flex-wrap:wrap;gap:2px 18px;padding:8px 14px;margin-bottom:12px;background:var(--raised);border-radius:6px;font-size:13px;min-height:37px;font-variant-numeric:tabular-nums}
+.readout b{font-weight:600}
+.readout span{color:var(--ink2)}
+
+.two{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px;margin-top:16px}
+.haz{display:grid;grid-template-columns:minmax(0,1fr) 92px 34px 78px;gap:4px 12px;align-items:center;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:11px 14px}
+.haz:hover{background:var(--raised)}
+.haz[aria-pressed=true]{background:#1b2d40}
+.haz:focus-visible{outline-offset:-2px}
+.haz .t{font-weight:600}
+.haz .n{font-size:17px;font-weight:650;text-align:right}
+.haz .lim{grid-column:1/-1;font-size:12px;color:var(--ink2)}
+.pips{display:flex;gap:2px}
+.pips i{flex:1;height:8px;border-radius:2px;background:var(--line2)}
+.ing{padding:9px 14px;border-top:1px solid var(--line)}
+.ing .r{display:flex;justify-content:space-between;gap:10px}
+.track{height:6px;border-radius:3px;background:var(--line);margin-top:6px;overflow:hidden}
+.track i{display:block;height:100%;background:var(--accent);border-radius:3px}
+.pad{padding:0 14px 12px}
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{padding:6px 14px;text-align:right;border-top:1px solid var(--line);white-space:nowrap}
+th{font-weight:500;color:var(--ink2);font-size:12px}
+th:first-child,td:first-child{text-align:left}
+td:first-child{white-space:normal}
+td.num{font-variant-numeric:tabular-nums}
+tr.gh td{color:var(--ink2);font-size:12px;padding-top:13px;border-top:1px solid var(--line2)}
+.hot{font-weight:700}
+.hot::before{content:"▲ ";color:var(--serious);font-size:10px}
+select{background:var(--raised);border:1px solid var(--line2);border-radius:6px;padding:4px 8px;font-size:13px;max-width:100%}
+#sens{height:300px}
+.fields{display:flex;gap:8px 14px;flex-wrap:wrap;padding:0 14px 10px;font-size:13px}
+.fields label{display:flex;gap:6px;align-items:center;min-width:0}
+.notes{margin-top:22px;max-width:85ch;color:var(--ink2)}
+.notes summary{cursor:pointer;color:var(--ink);font-weight:600}
+.notes p,.notes ul{margin:9px 0}
+a{color:var(--accent)}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#e9eef4;color:#111;border-radius:6px;padding:8px 16px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s}
+#toast.on{opacity:1}
+#mini{display:none} @media(max-width:1180px){.charts,.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:820px){
+  .app{grid-template-columns:minmax(0,1fr)}
+  .side{position:static;height:auto;border-right:0;border-top:1px solid var(--line);order:2}
+  .main{padding:14px 14px 24px}
+  .bar{padding:10px 14px}.bar .title{width:100%}
+  .verdict{grid-template-columns:auto auto;justify-content:start}.verdict>:first-child{grid-column:1/-1}
+  #skew,#hodo{height:420px} #mini{display:block;position:fixed;inset:auto 0 0 0;z-index:3;background:var(--raised);border-top:1px solid var(--line2);padding:8px 14px;font-size:13px;font-weight:600} body{padding-bottom:40px} #toast{bottom:52px;z-index:4}
+  .haz{grid-template-columns:minmax(0,1fr) 64px 30px 72px;gap:4px 8px}
+}
+@media(prefers-reduced-motion:reduce){#toast{transition:none}}
+</style>
+</head>
+<body>
+<header class="bar">
+  <div class="title"><img src="logo-tempooeste.png" alt="TempoOeste" width="52" height="52"><div><h1>TempoOeste <span>Simulador de Ambiente Convectivo</span></h1><div class="small sec">Uso didático. Não é ferramenta de alerta nem de previsão. <a href="#sobre">Conheça o ambiente de simulação</a></div></div></div>
+  <div class="seg" role="group" aria-label="Hemisfério"><button data-hemi="S">Hemisfério Sul</button><button data-hemi="N">Hemisfério Norte</button></div>
+  <div class="group">
+    <button class="btn" id="undo" title="Ctrl+Z">Desfazer</button>
+    <button class="btn" id="redo" title="Ctrl+Y">Refazer</button>
+    <button class="btn" id="pin" aria-pressed="false" title="Guarda o cenário atual para comparar com as próximas alterações">Fixar para comparar</button>
+  </div>
+  <div class="group">
+    <button class="btn" id="share">Copiar link</button>
+    <button class="btn" id="png">Baixar imagem</button>
+    <button class="btn" id="csv">Baixar CSV</button>
+  </div>
+</header>
+
+<div class="app">
+  <aside class="side" aria-label="Controles">
+    <h2>Cenários prontos</h2>
+    <div class="presets" id="presets"></div>
+    <p class="small sec" id="preset-note"></p>
+    <div class="manual" id="manual" hidden><span id="manual-t"></span><button class="btn" id="clear">Limpar</button></div>
+    <div id="controls"></div>
+  </aside>
+
+  <main class="main">
+    <section class="verdict" aria-live="polite">
+      <div><p class="mode" id="mode"></p><p class="why" id="why"></p></div>
+      <div class="stat"><div class="v num" id="init"></div><div class="l">chance relativa de iniciar</div></div>
+      <div class="stat"><div class="v num" id="overall"></div><div class="l">índice geral, de 0 a 100</div></div>
+    </section>
+
+    <div><div class="readout" id="readout"></div>
+
+    <section class="charts">
+      <div class="panel">
+        <div class="ph"><h2>Skew-T log-P</h2>
+          <div class="group"><div class="seg" role="group" aria-label="Parcela"><button data-parcel="sb" title="Parcela de superfície">SB</button><button data-parcel="ml" title="Parcela média dos 100 hPa inferiores">ML</button><button data-parcel="mu" title="Parcela mais instável">MU</button></div>
+          <button class="btn" id="tw" aria-pressed="false">Bulbo úmido</button></div></div>
+        <canvas id="skew" role="img" aria-label="Diagrama Skew-T. Os mesmos valores estão na tabela de índices."></canvas>
+        <div class="legend"><span><i style="color:#eb6263"></i>Temperatura (T)</span><span><i style="color:#0aac23"></i>Ponto de orvalho (Td)</span><span><i class="d" style="color:#efefef"></i>Parcela</span><span><i class="box" style="background:rgba(231,102,36,.45)"></i>CAPE</span><span><i class="box" style="background:rgba(51,140,237,.5)"></i>CIN</span><span>Arraste os círculos para editar o perfil</span></div>
+      </div>
+      <div class="panel">
+        <div class="ph"><h2>Hodógrafo</h2>
+          <div class="seg" role="group" aria-label="Movimento da tempestade"><button data-sm="L">Bunkers esq.</button><button data-sm="R">Bunkers dir.</button><button data-sm="M">Vento médio</button></div></div>
+        <canvas id="hodo" role="img" aria-label="Hodógrafo. Os mesmos valores estão na tabela de índices."></canvas>
+        <div class="legend"><span><i style="color:#338ced"></i>0–1 km</span><span><i style="color:#e76624"></i>1–3 km</span><span><i style="color:#00a888"></i>3–6 km</span><span><i style="color:#d28e05"></i>6–12 km</span><span><i class="box" style="background:rgba(152,135,239,.4)"></i>Área da SRH 0–3 km</span><span>Arraste os pontos ou o movimento (M)</span></div>
+      </div>
+    </section></div>
+
+    <section class="two">
+      <div class="panel">
+        <div class="ph"><h2>Perigos, caso a tempestade se forme</h2></div>
+        <div id="hazards"></div>
+      </div>
+      <div class="panel">
+        <div class="ph"><h2 id="det-t"></h2></div>
+        <p class="pad sec" id="det-d"></p>
+        <div id="det"></div>
+      </div>
+    </section>
+
+    <section class="two">
+      <div class="panel">
+        <div class="ph"><h2>Índices calculados</h2><span class="small sec">▲ acima do limiar de referência</span></div>
+        <div class="tw"><table id="idx"></table></div>
+      </div>
+      <div class="panel" style="align-self:start">
+        <div class="ph"><h2>Análise de sensibilidade</h2></div>
+        <p class="pad sec">Varia um controle de ponta a ponta e mantém o resto fixo.</p>
+        <div class="fields"><label>Variar <select id="sx"></select></label><label>Observar <select id="sy"></select></label></div>
+        <canvas id="sens" role="img" aria-label="Gráfico de sensibilidade"></canvas>
+        <p class="pad small sec" id="sens-n"></p>
+      </div>
+    </section>
+
+    <section class="notes" id="sobre">
+      <h2>O ambiente de simulação</h2>
+      <p>O simulador representa uma única coluna da atmosfera, da superfície até 16 km. Você define o ar próximo ao solo, a umidade, os gradientes de temperatura e o vento. A partir disso, ele monta uma sondagem sintética e calcula o que uma parcela de ar faria ao subir por ela.</p>
+      <p>A leitura segue os quatro ingredientes das tempestades severas:</p>
+      <ul>
+        <li><b>Umidade:</b> ponto de orvalho, camada úmida e umidade entre 3 e 6 km definem a base da nuvem e a água disponível.</li>
+        <li><b>Instabilidade:</b> os gradientes de temperatura determinam o CAPE. A tampa (inversão) determina o CIN, que segura a convecção.</li>
+        <li><b>Levantamento:</b> forçamento em altitude e convergência em superfície indicam se há gatilho para vencer a tampa.</li>
+        <li><b>Cisalhamento:</b> a mudança do vento com a altura organiza a tempestade. Dela dependem a rotação, a duração e a tendência a formar linhas.</li>
+      </ul>
+      <p>Para começar, escolha um cenário pronto, mova um controle por vez e acompanhe a mudança no Skew-T e no hodógrafo. Use “Fixar para comparar” para ver o antes e o depois.</p>
+      <p>O que ele não faz: não recebe dados observados, não prevê o tempo e não simula nuvens, radar, relevo ou a evolução da tempestade. Em situação de risco, siga os avisos do INMET e da Defesa Civil.</p>
+    </section>
+
+    <details class="notes">
+      <summary>Método, limitações e referências</summary>
+      <p>Os controles montam uma sondagem sintética com níveis a cada 50 m até 16 km. CAPE, CIN, LCL, LFC, EL, DCAPE, SRH e os compostos são calculados sobre ela, com ascensão pseudoadiabática e correção de temperatura virtual.</p>
+      <ul>
+        <li><b>SCP</b> = (MUCAPE/1000) × (ESRH/50) × (EBWD/20) × (40/|MUCIN|, quando a inibição passa de 40 J/kg).</li>
+        <li><b>STP efetivo</b> = (MLCAPE/1500) × ((2000 − MLLCL)/1000) × (ESRH/150) × (EBWD/20) × ((200 + MLCIN)/150). O STP fixo usa parcela de superfície, SRH 0–1 km e cisalhamento 0–6 km.</li>
+        <li><b>SHIP</b> = MUCAPE × razão de mistura MU × LR 700–500 × (−T500) × cisalhamento 0–6 km / 42.000.000, com os limites usuais.</li>
+        <li><b>DCP</b> = (DCAPE/980) × (MUCAPE/2000) × (cisalhamento 0–6 km/20 kt) × (vento médio 0–6 km/16 kt).</li>
+        <li>No Hemisfério Sul, SRH negativa é ciclônica. SCP e STP aparecem positivos quando a rotação é ciclônica no hemisfério escolhido.</li>
+      </ul>
+      <p>As notas de 0 a 100, a chance relativa de iniciar e o modo convectivo são regras didáticas deste simulador. Não são probabilidades e não foram calibradas com observações. O tipo, o tamanho do granizo e a classificação EF de um evento real não podem ser deduzidos daqui.</p>
+      <p>Os limiares dos índices compostos foram desenvolvidos sobretudo com dados dos Estados Unidos. Aplique com cautela à América do Sul.</p>
+      <p><a href="https://www.weather.gov/spotterguide/ingredients" target="_blank" rel="noopener">Ingredientes de tempestades (NWS)</a> · <a href="https://vlab.noaa.gov/web/oclo/nsharp-hail-and-tornado-reference" target="_blank" rel="noopener">Granizo e tornado (NOAA)</a> · <a href="https://www.nssl.noaa.gov/education/svrwx101/floods/forecasting/" target="_blank" rel="noopener">Chuva e enchentes (NSSL)</a> · <a href="https://www.weather.gov/grb/efscale" target="_blank" rel="noopener">Escala EF (NWS)</a></p>
+    </details>
+  </main>
+</div>
+<div id="mini" class="num" aria-hidden="true"></div><div id="toast" role="status"></div>
+
+<script>
+(() => {
+'use strict';
+const $=id=>document.getElementById(id);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const ramp=(v,a,b)=>clamp((v-a)/(b-a),0,1);
+const lerp=(a,b,f)=>a+(b-a)*f;
+const nf=(v,d=0)=>v==null||!isFinite(v)?'—':(Math.abs(v)<.5*10**-d?0:v).toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d});
+
+/* ---------- Parâmetros ---------- */
+// id: [rótulo, unidade, mín, máx, passo, padrão, explicação]
+const PARAMS={
+  t2m:['Temperatura em 2 m','°C',5,43,.5,30,'Temperatura do ar à superfície'],
+  td2m:['Ponto de orvalho em 2 m','°C',-5,28,.5,20,'Umidade à superfície'],
+  psfc:['Pressão à superfície','hPa',850,1030,1,1005,'Valores baixos simulam locais elevados'],
+  zml:['Camada de mistura','km',.1,3,.1,1,'Profundidade aquecida e bem misturada'],
+  zmoist:['Camada úmida','km',.2,4,.1,1.3,'Até onde a umidade baixa se estende'],
+  cap:['Tampa (inversão)','°C',0,8,.5,1.5,'Aquecimento logo acima da camada de mistura'],
+  lrl:['Gradiente até 3 km','°C/km',4,9.5,.1,7,'Da camada de mistura até 3 km'],
+  lrm:['Gradiente 3–6 km','°C/km',4,9.5,.1,6.8,'Média troposfera'],
+  rhmid:['Umidade média 3–6 km','%',5,100,1,45,'Ar seco favorece descendentes intensas'],
+  trop:['Altura da tropopausa','km',9,16,.5,13,'Limita o topo da tempestade'],
+  sfcspd:['Vento à superfície','m/s',0,20,.5,5,'Velocidade'],
+  sfcdir:['Direção à superfície','°',0,360,5,10,'De onde o vento sopra'],
+  shear01:['Cisalhamento 0–1 km','m/s',0,35,.5,7,'Baixos níveis'],
+  shear06:['Cisalhamento 0–6 km','m/s',0,60,1,18,'Camada profunda'],
+  sdir:['Direção do cisalhamento','°',0,360,5,275,'De onde aponta o vetor 0–6 km'],
+  turn:['Curvatura do hodógrafo','°',-120,120,5,45,'Positivo favorece rotação ciclônica'],
+  upper:['Cisalhamento 6–12 km','m/s',0,40,1,12,'Afasta a precipitação da ascendente'],
+  forcing:['Forçamento em altitude','/5',0,5,1,3,'Cavado, jato, difluência'],
+  convergence:['Convergência em superfície','/5',0,5,1,3,'Frente, linha seca, brisa, outflow'],
+  organization:['Organização linear','/5',0,5,1,2,'Forçamento alongado que favorece linhas'],
+  training:['Repetição de células','%',0,100,5,30,'Células passando sobre a mesma área'],
+  soil:['Solo saturado','%',0,100,5,35,'Afeta só a resposta em enxurradas']
+};
+const GROUPS=[['Temperatura e umidade',['t2m','td2m','psfc','zml','zmoist','cap','lrl','lrm','rhmid','trop']],
+  ['Vento',['sfcspd','sfcdir','shear01','shear06','sdir','turn','upper']],
+  ['Gatilho e contexto',['forcing','convergence','organization','training','soil']]];
+const PRESETS={
+  'Ambiente fraco':['Pouca energia e pouco cisalhamento.',{t2m:27,td2m:16,cap:.5,lrl:6.6,lrm:6.4,rhmid:35,shear01:3,shear06:8,turn:15,upper:5,sfcspd:3,forcing:1,convergence:1,organization:0,training:10,soil:20}],
+  'Muita energia':['CAPE alto com pouco vento: tempestades pulsantes, de vida curta.',{t2m:34,td2m:22.5,zml:1.3,zmoist:1.5,cap:1.5,lrl:7.2,lrm:6.7,rhmid:50,trop:14,shear01:2,shear06:6,turn:20,upper:5,sfcspd:2,forcing:2,convergence:4,organization:1}],
+  'Supercélula':['Boa energia e cisalhamento profundo, com iniciação isolada.',{t2m:29,td2m:18.5,zml:1.1,cap:2,lrl:7.2,lrm:7,rhmid:45,shear01:8,shear06:25,turn:50,upper:18,sfcspd:6,forcing:3,convergence:4,organization:1}],
+  'Tornádico':['Base baixa e hodógrafo muito curvo nos primeiros quilômetros.',{t2m:25,td2m:19.5,zml:.5,zmoist:1.6,cap:1.5,lrl:6.5,lrm:6.8,rhmid:55,shear01:16,shear06:33,turn:65,upper:18,sfcspd:7,sfcdir:350,forcing:4,convergence:4,organization:1}],
+  'Granizo grande':['Gradiente térmico forte entre 3 e 6 km e corrente ascendente larga.',{t2m:29,td2m:17.5,zml:1.3,cap:2.5,lrl:7.4,lrm:8,rhmid:35,shear01:7,shear06:32,turn:35,upper:24,forcing:3,convergence:4,organization:1}],
+  'Downburst':['Camada de mistura profunda e seca, com nuvem de base alta.',{t2m:38,td2m:16,zml:2.6,zmoist:2.8,cap:0,lrl:8.5,lrm:7.4,rhmid:35,trop:14,shear01:2,shear06:8,turn:10,upper:6,sfcspd:4,forcing:2,convergence:3,organization:1}],
+  'Linha / derecho':['Vento forte em toda a coluna, ar seco em altitude e forçamento linear.',{t2m:32,td2m:20,zml:1.3,cap:2,lrl:7.4,lrm:6.9,rhmid:30,shear01:13,shear06:25,turn:20,upper:12,sfcspd:9,sfcdir:315,forcing:5,convergence:5,organization:5,training:35}],
+  'Chuva extrema':['Coluna úmida e células lentas que se repetem no mesmo lugar.',{t2m:26,td2m:22.5,zml:.4,zmoist:3,cap:0,lrl:5.6,lrm:5.7,rhmid:90,trop:15,shear01:4,shear06:7,turn:30,upper:4,sfcspd:4,forcing:4,convergence:5,organization:3,training:90,soil:85}]
+};
+const DEF=Object.fromEntries(Object.entries(PARAMS).map(([k,v])=>[k,v[5]]));
+const TZ=[0,1,2,3,4.5,6,8,10,12],WZ=[0,.5,1,2,3,6,9,12];
+const zeros=n=>Array(n).fill(0);
+const fresh=(p={},hemi='S')=>{const q={...DEF,...p};if(hemi==='N')q.sfcdir=(540-q.sfcdir)%360;return {p:q,dT:zeros(TZ.length),dD:zeros(TZ.length),du:zeros(WZ.length),dv:zeros(WZ.length),hemi,sm:{mode:hemi==='S'?'L':'R',u:0,v:0}}};
+const clone=o=>JSON.parse(JSON.stringify(o));
+
+/* ---------- Termodinâmica ---------- */
+const G=9.80665,RD=287.04,CP=1005.7,LV=2.501e6,EPS=.622,KAP=RD/CP;
+const es=t=>6.112*Math.exp(17.67*t/(t+243.5));
+const tdFromE=e=>{const l=Math.log(Math.max(e,1e-4)/6.112);return 243.5*l/(17.67-l)};
+const mixr=(p,t)=>{const e=Math.min(es(t),p*.5);return EPS*e/(p-e)};
+const eFromW=(p,w)=>w*p/(EPS+w);
+const virt=(tk,w)=>tk*(1+w/EPS)/(1+w);
+const tLCL=(tk,tdk)=>1/(1/(tdk-56)+Math.log(tk/tdk)/800)+56;
+function thetaE(p,t,td){const tk=t+273.15,r=mixr(p,td)*1000,tl=tLCL(tk,td+273.15);
+  return tk*(1000/p)**(.2854*(1-.00028*r))*Math.exp((3.376/tl-.00254)*r*(1+.00081*r))}
+const gammaM=(p,tk)=>{const rs=mixr(p,tk-273.15);return (RD*tk+LV*rs)/(CP+LV*LV*rs*EPS/(RD*tk*tk))/p};
+function moistStep(p1,tk,p2){const n=Math.max(1,Math.ceil(Math.abs(p2-p1)/12)),h=(p2-p1)/n;let p=p1;
+  for(let i=0;i<n;i++){const m=tk+gammaM(p,tk)*h/2;tk+=gammaM(p+h/2,m)*h;p+=h}return tk}
+function wetBulb(p,t,td){const tk=t+273.15,tl=tLCL(tk,td+273.15),pl=p*(tl/tk)**(1/KAP);return moistStep(pl,tl,p)-273.15}
+
+/* ---------- Perfil ---------- */
+function interp(xs,ys,x){if(x<=xs[0])return ys[0];for(let i=1;i<xs.length;i++)if(x<=xs[i])return lerp(ys[i-1],ys[i],(x-xs[i-1])/(xs[i]-xs[i-1]));return ys[ys.length-1]}
+function baseT(P,z){
+  const lay=(a,b)=>Math.max(0,Math.min(z,b)-a),ml=P.zml;
+  if(z<=ml)return P.t2m-9.6*z;
+  let t=P.t2m-9.6*ml+P.cap*ramp(z,ml,ml+.4);
+  if(ml<3)t-=P.lrl*lay(ml,3);
+  t-=P.lrm*lay(Math.max(3,ml),6);
+  t-=7.4*lay(6,P.trop);
+  return t+.8*Math.max(0,z-P.trop)}
+// w0: razão de mistura à superfície; a camada úmida perde ~10% de w até o topo
+function baseTd(P,z,p,t,ctx){
+  if(z<=P.zmoist)return tdFromE(eFromW(p,ctx.w0*(1-.1*z/P.zmoist)));
+  const rh=interp([P.zmoist,Math.max(P.zmoist+.8,3),Math.max(P.zmoist+.9,6),12],[ctx.rhTop,P.rhmid,P.rhmid,Math.min(P.rhmid,30)],z);
+  return tdFromE(es(t)*rh/100)}
+function windNodes(S){
+  const P=S.p,h=S.hemi==='S'?-1:1,r=Math.PI/180;
+  const u0=-P.sfcspd*Math.sin(P.sfcdir*r),v0=-P.sfcspd*Math.cos(P.sfcdir*r);
+  const phi=Math.atan2(-Math.cos(P.sdir*r),-Math.sin(P.sdir*r)),tr=P.turn*r*h;
+  const at=(m,a)=>[u0+m*Math.cos(a),v0+m*Math.sin(a)];
+  const v1=at(P.shear01,phi+tr),v3=at(P.shear06*.6,phi+tr*.35),v6=at(P.shear06,phi);
+  const n=[[u0,v0],at(P.shear01*.55,phi+tr*1.2),v1,[(v1[0]+v3[0])/2,(v1[1]+v3[1])/2],v3,v6,at(P.shear06+P.upper*.55,phi),at(P.shear06+P.upper,phi)];
+  return n.map((a,i)=>[a[0]+S.du[i],a[1]+S.dv[i]])}
+
+const DZ=.05,NZ=321;
+function sounding(S){
+  const P=S.p,z=[],p=[],t=[],td=[],w=[],tv=[],u=[],v=[],bt=[],btd=[];
+  const td0=Math.min(P.td2m,P.t2m),ctx={w0:mixr(P.psfc,td0),rhTop:80};
+  const wn=windNodes(S),wu=wn.map(a=>a[0]),wv=wn.map(a=>a[1]);
+  for(let i=0;i<NZ;i++){
+    const zi=i*DZ,b=baseT(P,zi),ti=b+interp(TZ,S.dT,zi);
+    let pi=P.psfc;
+    if(i){const tm=tv[i-1]+((ti+273.15)-(t[i-1]+273.15))/2;pi=p[i-1]*Math.exp(-G*DZ*1000/(RD*tm))}
+    if(zi<=P.zmoist+1e-9)ctx.rhTop=clamp(100*eFromW(pi,ctx.w0*(1-.1*zi/P.zmoist))/es(b),5,100);
+    const bd=baseTd(P,zi,pi,b,ctx),di=Math.min(ti,bd+interp(TZ,S.dD,zi)),wi=mixr(pi,di);
+    z.push(zi);p.push(pi);t.push(ti);td.push(di);w.push(wi);tv.push(virt(ti+273.15,wi));bt.push(b);btd.push(bd);
+    u.push(interp(WZ,wu,zi));v.push(interp(WZ,wv,zi))}
+  return {z,p,t,td,w,tv,u,v,bt,btd,wn}}
+const atZ=(s,a,z)=>{const f=clamp(z/DZ,0,NZ-1),i=Math.min(NZ-2,Math.floor(f));return lerp(a[i],a[i+1],f-i)};
+const zAtP=(s,p)=>{if(p>=s.p[0])return 0;for(let i=1;i<NZ;i++)if(s.p[i]<=p)return lerp(s.z[i-1],s.z[i],Math.log(s.p[i-1]/p)/Math.log(s.p[i-1]/s.p[i]));return 16};
+const zAtT=(s,T)=>{for(let i=NZ-1;i>0;i--){if(s.z[i]>12)continue;if(s.t[i]<=T&&s.t[i-1]>T)return lerp(s.z[i-1],s.z[i],(s.t[i-1]-T)/(s.t[i-1]-s.t[i]))}return s.t[0]<=T?0:null};
+
+function lift(s,i0,t,td,keep){
+  const p0=s.p[i0],tk=t+273.15,w=mixr(p0,td),tl=Math.min(tk,tLCL(tk,td+273.15)),pl=p0*(tl/tk)**(1/KAP);
+  const zl=Math.max(s.z[i0],zAtP(s,pl)),b=new Float64Array(NZ),tp=keep?new Float64Array(NZ).fill(NaN):null;
+  let pp=pl,tm=tl;
+  for(let i=i0;i<NZ;i++){let x,ww;
+    if(s.p[i]>=pl){x=tk*(s.p[i]/p0)**KAP;ww=w}
+    else{tm=moistStep(pp,tm,s.p[i]);pp=s.p[i];x=tm;ww=mixr(pp,x-273.15)}
+    b[i]=G*(virt(x,ww)-s.tv[i])/s.tv[i];if(keep)tp[i]=x-273.15}
+  // Entre as camadas positivas acima do LCL, usa a de maior energia
+  let best=null,cur=null;const dz=DZ*1000;
+  for(let i=i0+1;i<NZ;i++){if(s.z[i]<zl)continue;const a=b[i-1],c=b[i];
+    if(c>0){if(!cur)cur={e:0,b:a<0?s.z[i]-DZ*c/(c-a):Math.max(zl,s.z[i-1]),t:s.z[i]};cur.e+=a>0?(a+c)/2*dz:c*c/(c-a||1)/2*dz;cur.t=s.z[i]}
+    else if(cur){cur.t=s.z[i-1]+DZ*a/(a-c||1);cur.e+=a>0?a*a/(a-c||1)/2*dz:0;if(!best||cur.e>best.e)best=cur;cur=null}}
+  if(cur&&(!best||cur.e>best.e))best=cur;
+  if(!best||best.e<1)return {cape:0,cin:0,lcl:zl*1000,lfc:null,el:null,c3:0,tp,b,i0};
+  let cin=0,c3=0;
+  for(let i=i0+1;i<NZ;i++){const m=(b[i-1]+b[i])/2*dz;if(s.z[i]<=best.b+1e-9&&m<0)cin+=m;if(s.z[i]>best.b&&s.z[i]<=3.001&&m>0)c3+=m}
+  return {cape:best.e,cin,lcl:zl*1000,lfc:best.b*1000,el:best.t*1000,c3,tp,b,i0}}
+
+function meanWind(s,a,b){let u=0,v=0,n=0;for(let i=0;i<NZ;i++)if(s.z[i]>=a-1e-9&&s.z[i]<=b+1e-9){u+=s.u[i]*s.p[i];v+=s.v[i]*s.p[i];n+=s.p[i]}return [u/n,v/n]}
+function srh(s,a,b,c){let h=0;for(let i=1;i<NZ;i++)if(s.z[i-1]>=a-1e-9&&s.z[i]<=b+1e-9)h+=(s.u[i]-c[0])*(s.v[i-1]-c[1])-(s.u[i-1]-c[0])*(s.v[i]-c[1]);return h}
+const bulk=(s,a,b)=>Math.hypot(atZ(s,s.u,b)-atZ(s,s.u,a),atZ(s,s.v,b)-atZ(s,s.v,a));
+
+function compute(S,full){
+  const s=sounding(S),P=S.p,sg=S.hemi==='S'?-1:1;
+  const sb=lift(s,0,s.t[0],s.td[0],full);
+  let th=0,mw=0,n=0;for(let i=0;s.p[i]>=s.p[0]-100;i++){th+=(s.t[i]+273.15)*(1000/s.p[i])**KAP;mw+=s.w[i];n++}
+  const mlT=th/n*(s.p[0]/1000)**KAP-273.15,ml=lift(s,0,mlT,Math.min(mlT,tdFromE(eFromW(s.p[0],mw/n))),full);
+  let im=0,mx=0;const te=[];for(let i=0;i<NZ&&s.p[i]>=s.p[0]-420;i++){te.push(thetaE(s.p[i],s.t[i],s.td[i]));if(s.p[i]>=s.p[0]-300&&te[i]>mx+.01){mx=te[i];im=i}}
+  const mu=lift(s,im,s.t[im],s.td[im],full);
+  // Camada de influxo efetiva: CAPE >= 100 e CIN >= -250
+  let e0=null,e1=null;
+  if(mu.cape>=100)for(let i=0;s.z[i]<=5;i+=2){const l=lift(s,i,s.t[i],s.td[i]),ok=l.cape>=100&&l.cin>=-250;if(ok){if(e0==null)e0=s.z[i];e1=s.z[i]}else if(e0!=null)break}
+  // Movimento de Bunkers
+  const m=meanWind(s,0,6),hi=meanWind(s,5.5,6),lo=meanWind(s,0,.5),du=hi[0]-lo[0],dv=hi[1]-lo[1],mag=Math.hypot(du,dv)||1;
+  const R=[m[0]+7.5*dv/mag,m[1]-7.5*du/mag],L=[m[0]-7.5*dv/mag,m[1]+7.5*du/mag];
+  const c={L,R,M:m,C:[S.sm.u,S.sm.v]}[S.sm.mode];
+  const srh1=srh(s,0,1,c),srh3=srh(s,0,3,c),esrh=e0==null?0:srh(s,e0,Math.max(e1,e0),c);
+  const s1=bulk(s,0,1),s6=bulk(s,0,6),ebwd=e0==null||!mu.el?0:bulk(s,e0,e0+(mu.el/1000-e0)*.5);
+  // DCAPE: menor θe média em 100 hPa nos 400 hPa inferiores
+  let bi=0,bm=1e9;for(let i=0;s.p[i]>=s.p[0]-300;i++){let a=0,k=0;for(let j=i;j<te.length&&s.p[j]>=s.p[i]-100;j++){a+=te[j];k++}if(a/k<bm){bm=a/k;bi=i+(k>>1)}}
+  let dt=wetBulb(s.p[bi],s.t[bi],s.td[bi])+273.15,dc=0,dprev=0;
+  for(let i=bi;i>=0;i--){if(i<bi)dt=moistStep(s.p[i+1],dt,s.p[i]);const d=G*(s.tv[i]-virt(dt,mixr(s.p[i],dt-273.15)))/s.tv[i];if(i<bi)dc+=(d+dprev)/2*DZ*1000;dprev=d}
+  const dcape=mu.cape>0?Math.max(0,dc):0;
+  let pw=0;for(let i=1;i<NZ;i++)pw+=(s.w[i]+s.w[i-1])/2*(s.p[i-1]-s.p[i])*100/G;
+  const z7=zAtP(s,700),z5=zAtP(s,500),t5=atZ(s,s.t,z5),z85=zAtP(s,850),t85=atZ(s,s.t,z85),td85=atZ(s,s.td,z85);
+  const lr75=(atZ(s,s.t,z7)-t5)/(z5-z7),lr03=(s.t[0]-atZ(s,s.t,3))/3;
+  const frz=zAtT(s,0),h1=zAtT(s,-10),h3=zAtT(s,-30),mwind=Math.hypot(...m);
+  const llj=[atZ(s,s.u,z85),atZ(s,s.v,z85)],cl=meanWind(s,Math.max(z85,.05),zAtP(s,300)),up=Math.hypot(cl[0]-llj[0],cl[1]-llj[1]);
+  // Compostos
+  const cyc=x=>x*sg,bt=x=>x<10?0:Math.min(1,x/20),st=x=>x<12.5?0:Math.min(1.5,x/20);
+  const scp=mu.cape/1000*cyc(esrh)/50*bt(ebwd)*(mu.cin<-40?-40/mu.cin:1);
+  const lt=h=>clamp((2000-h)/1000,0,1),ct=x=>clamp((200+x)/150,0,1);
+  const stpF=sb.cape/1500*lt(sb.lcl)*Math.max(0,cyc(srh1))/150*st(s6)*ct(sb.cin);
+  const stpE=e0===0?ml.cape/1500*lt(ml.lcl)*Math.max(0,cyc(esrh))/150*st(ebwd)*ct(ml.cin):0;
+  const mr=clamp(s.w[im]*1000,11,13.6);
+  let ship=mu.cape*mr*lr75*-Math.min(-5.5,t5)*clamp(s6,7,27)/42e6;
+  if(mu.cape<1300)ship*=mu.cape/1300;if(lr75<5.8)ship*=lr75/5.8;if(frz!=null&&frz<2.4)ship*=frz/2.4;ship=Math.max(0,ship);
+  const dcp=dcape/980*mu.cape/2000*s6/10.289*mwind/8.231;
+  const r={s,sb,ml,mu,e0,e1,m,R,L,c,srh1,srh3,esrh,s1,s6,ebwd,dcape,pw,lr75,lr03,frz,h1,h3,hgz:h1!=null&&h3!=null?h3-h1:0,t5,mwind,up,scp,stpF,stpE,ship,dcp,
+    ehi1:ml.cape*cyc(srh1)/16e4,ehi3:ml.cape*cyc(srh3)/16e4,wms:Math.sqrt(2*ml.cape)*s6,
+    li:sb.tp?t5-atZ(s,sb.tp,z5):null,k:t85-t5+td85-(atZ(s,s.t,z7)-atZ(s,s.td,z7)),tt:t85+td85-2*t5,dte:Math.max(0,te[0]-Math.min(...te)),smag:Math.hypot(...c)};
+  Object.assign(r,hazards(r,P));
+  return r}
+
+/* ---------- Perigos (regras didáticas) ---------- */
+function hazards(r,P){
+  const lft=(P.forcing*.45+P.convergence*.55)/5,sat=(x,k)=>100*(1-Math.exp(-Math.max(0,x)/k));
+  const cin=Math.max(r.ml.cape>50?r.ml.cin:-999,r.mu.cin),gate=ramp(r.mu.cape,50,600);
+  const init=r.mu.cape<50?0:gate*(.25+.75*lft)/(1+(Math.abs(cin)/(20+180*lft))**2.5);
+  const I=(n,v,f)=>({n,v,f:clamp(f,0,1)}),cy=Math.max(0,r.esrh*(P&&r.scp*r.esrh<0?-1:1));
+  const slow=1-ramp(r.up,4,18);
+  const H={
+    supercell:{t:'Supercélulas',x:sat(Math.abs(r.scp),3),d:'Baseado no SCP. Exige energia, cisalhamento profundo e helicidade ao mesmo tempo.',i:[I('Energia (MUCAPE)',nf(r.mu.cape)+' J/kg',r.mu.cape/2500),I('Cisalhamento efetivo',nf(r.ebwd)+' m/s',r.ebwd<10?r.ebwd/40:r.ebwd/20),I('Helicidade efetiva',nf(r.esrh)+' m²/s²',Math.abs(r.esrh)/200)]},
+    tornado:{t:'Tornados',x:sat(r.stpE,2),d:'Baseado no STP efetivo. Só considera rotação ciclônica e influxo a partir da superfície.',i:[I('Energia (MLCAPE)',nf(r.ml.cape)+' J/kg',r.ml.cape/2000),I('Base da nuvem (MLLCL)',nf(r.ml.lcl)+' m',(2000-r.ml.lcl)/1000),I('Helicidade efetiva ciclônica',nf(r.esrh)+' m²/s²',cy/200),I('Cisalhamento efetivo',nf(r.ebwd)+' m/s',r.ebwd<12.5?r.ebwd/50:r.ebwd/20),I('Pouca inibição (MLCIN)',nf(r.ml.cin)+' J/kg',(200+r.ml.cin)/150)]},
+    hail:{t:'Granizo',x:sat(r.ship,1.2)*(1-.25*ramp(r.frz??0,4,5.5)),d:'Baseado no SHIP, reduzido quando o nível de 0 °C é alto e o gelo derrete na queda.',i:[I('Energia (MUCAPE)',nf(r.mu.cape)+' J/kg',r.mu.cape/3000),I('Gradiente 700–500 hPa',nf(r.lr75,1)+' °C/km',(r.lr75-5)/2.5),I('Cisalhamento 0–6 km',nf(r.s6)+' m/s',r.s6/27),I('Frio em 500 hPa',nf(r.t5,1)+' °C',-r.t5/16),I('Nível de 0 °C baixo',nf(r.frz,1)+' km',1-ramp(r.frz??0,3.5,5.5))]},
+    downburst:{t:'Downbursts e rajadas',x:gate*100*(.55*ramp(r.dcape,300,1500)+.25*ramp(r.lr03,5.5,9)+.2*ramp(r.dte,8,30)),d:'Combina energia das descendentes, gradiente térmico baixo e ar seco em altitude.',i:[I('DCAPE',nf(r.dcape)+' J/kg',ramp(r.dcape,300,1500)),I('Gradiente 0–3 km',nf(r.lr03,1)+' °C/km',ramp(r.lr03,5.5,9)),I('Queda de θe em altitude',nf(r.dte)+' K',ramp(r.dte,8,30)),I('Energia (MUCAPE)',nf(r.mu.cape)+' J/kg',gate)]},
+    derecho:{t:'Linha severa e derecho',x:sat(r.dcp,3)*(.35+.65*P.organization/5),d:'Baseado no DCP e na organização linear escolhida. Um derecho real ainda exige centenas de quilômetros de danos.',i:[I('DCAPE',nf(r.dcape)+' J/kg',r.dcape/1200),I('Energia (MUCAPE)',nf(r.mu.cape)+' J/kg',r.mu.cape/2500),I('Cisalhamento 0–6 km',nf(r.s6)+' m/s',r.s6/20),I('Vento médio 0–6 km',nf(r.mwind)+' m/s',r.mwind/16),I('Organização linear',P.organization+'/5',P.organization/5)]},
+    rain:{t:'Chuva intensa e enxurrada',x:100*ramp(r.mu.cape,20,300)*ramp(r.pw,12,40)*(.4*ramp(r.pw,25,65)+.2*slow+.25*P.training/100+.15*P.soil/100),d:'Combina água na coluna, lentidão do sistema e repetição de células. O solo só altera a resposta no terreno.',i:[I('Água precipitável',nf(r.pw)+' mm',ramp(r.pw,25,65)),I('Sistema lento (Corfidi)',nf(r.up)+' m/s',slow),I('Repetição de células',P.training+'%',P.training/100),I('Solo saturado',P.soil+'%',P.soil/100)]}
+  };
+  const o=Object.values(H).map(h=>h.x).sort((a,b)=>b-a),cond=.65*o[0]+.35*(o[0]+o[1]+o[2])/3;
+  const sup=Math.abs(r.scp)>=1&&r.ebwd>=12.5,org=P.organization;let mode,why;
+  if(r.mu.cape<100){mode='Sem convecção profunda';why='A parcela mais instável quase não tem energia. Aumente a umidade ou o gradiente térmico.'}
+  else if(init<.2){mode='Convecção inibida';why=Math.abs(cin)>60?`Há energia, mas a inibição de ${nf(cin)} J/kg exige um gatilho mais forte ou mais aquecimento.`:'Há energia, mas falta um gatilho que erga o ar até a convecção livre.'}
+  else if(sup&&org>=4){mode='Linha com supercélulas embutidas';why='O forçamento linear une as células, e o cisalhamento ainda sustenta rotação dentro da linha.'}
+  else if(sup){mode=r.scp<0?'Supercélulas anticiclônicas':'Supercélulas';why=`Cisalhamento efetivo de ${nf(r.ebwd)} m/s com SRH efetiva de ${nf(r.esrh)} m²/s² sustenta correntes ascendentes em rotação.`}
+  else if(org>=3&&r.s6>=11){mode='Linha de instabilidade';why='O forçamento linear e o cisalhamento moderado favorecem a organização em linha.'}
+  else if(r.s6>=11){mode='Aglomerados multicelulares';why='O cisalhamento separa chuva e ascendente o bastante para gerar novas células em sequência.'}
+  else {mode='Células pulsantes';why='Com pouco cisalhamento, a chuva cai sobre a própria ascendente e cada célula dura menos de uma hora.'}
+  return {H,init:init*100,overall:cond*(.4+.6*init)*(r.mu.cape<100?0:1),mode,why}}
+const LV4=[['Baixa','--good'],['Moderada','--warning'],['Alta','--serious'],['Muito alta','--critical']];
+const lvl=x=>x<25?0:x<50?1:x<75?2:3;
+
+/* ---------- Estado ---------- */
+let S=fresh(),r,A=null,Ar=null,hz=null,parcel='ml',showTw=false,sel='supercell',preset=null,hist=[],pos=-1;
+function commit(){const j=JSON.stringify(S);if(hist[pos]===j)return;hist=hist.slice(Math.max(0,pos-79),pos+1);hist.push(j);pos=hist.length-1;syncHist()}
+function syncHist(){$('undo').disabled=pos<=0;$('redo').disabled=pos>=hist.length-1}
+function travel(d){if(!hist[pos+d])return;pos+=d;S=JSON.parse(hist[pos]);preset=null;syncHist();syncInputs();update()}
+let queued=false,sensT;
+function draw(){if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;drawSkew();drawHodo();readout()})}
+function update(){r=compute(S,true);panels();draw();clearTimeout(sensT);sensT=setTimeout(sweep,140)}
+
+/* ---------- Controles ---------- */
+for(const [name,keys] of GROUPS){
+  const d=document.createElement('details');d.className='sect';d.open=true;
+  d.innerHTML=`<summary>${name}</summary>`+keys.map(k=>{const [l,u,a,b,st,,h]=PARAMS[k];return `<div class="ctl" title="${h}"><div class="row"><label for="r-${k}">${l}</label><input type="number" id="n-${k}" min="${a}" max="${b}" step="${st}" aria-label="${l}, valor"><span class="unit">${u}</span></div><input type="range" id="r-${k}" min="${a}" max="${b}" step="${st}"></div>`}).join('');
+  $('controls').append(d)}
+function setP(k,v){const [,,a,b]=PARAMS[k];S.p[k]=clamp(v,a,b);
+  // Td não pode passar de T: o outro controle acompanha
+  if(k==='t2m'&&S.p.td2m>S.p.t2m)S.p.td2m=S.p.t2m;if(k==='td2m'&&S.p.t2m<S.p.td2m)S.p.t2m=S.p.td2m}
+for(const k in PARAMS){
+  $('r-'+k).addEventListener('input',e=>{setP(k,+e.target.value);preset=null;syncInputs();update()});
+  $('r-'+k).addEventListener('change',commit);
+  $('n-'+k).addEventListener('change',e=>{const v=parseFloat(e.target.value);if(isFinite(v)){setP(k,v);preset=null}syncInputs();update();commit()})}
+for(const n in PRESETS){const b=document.createElement('button');b.className='btn';b.textContent=n;b.onclick=()=>{S=fresh(PRESETS[n][1],S.hemi);preset=n;syncInputs();update();commit()};$('presets').append(b)}
+function syncInputs(){
+  for(const k in PARAMS){$('r-'+k).value=S.p[k];$('n-'+k).value=+S.p[k].toFixed(2)}
+  [...$('presets').children].forEach(b=>b.setAttribute('aria-pressed',b.textContent===preset));
+  $('preset-note').textContent=preset?PRESETS[preset][0]:'Cenário personalizado.';
+  document.querySelectorAll('[data-hemi]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.hemi===S.hemi));
+  document.querySelectorAll('[data-sm]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.sm===S.sm.mode));
+  document.querySelectorAll('[data-parcel]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.parcel===parcel));
+  const nT=TZ.filter((_,i)=>S.dT[i]||S.dD[i]).length,nW=WZ.filter((_,i)=>S.du[i]||S.dv[i]).length,n=nT+nW;
+  $('manual').hidden=!n;$('manual-t').textContent=`${n} ${n===1?'nível ajustado':'níveis ajustados'} nos gráficos`}
+$('clear').onclick=()=>{S.dT.fill(0);S.dD.fill(0);S.du.fill(0);S.dv.fill(0);syncInputs();update();commit()};
+document.querySelectorAll('[data-hemi]').forEach(b=>b.onclick=()=>{if(S.hemi===b.dataset.hemi)return;S.hemi=b.dataset.hemi;
+  // Espelha o vento norte-sul: o cenário fica dinamicamente equivalente
+  S.p.sfcdir=(540-S.p.sfcdir)%360;S.p.sdir=(540-S.p.sdir)%360;S.dv=S.dv.map(x=>-x);S.sm.v*=-1;S.sm.mode={L:'R',R:'L'}[S.sm.mode]||S.sm.mode;syncInputs();update();commit()});
+document.querySelectorAll('[data-sm]').forEach(b=>b.onclick=()=>{S.sm.mode=b.dataset.sm;syncInputs();update();commit()});
+document.querySelectorAll('[data-parcel]').forEach(b=>b.onclick=()=>{parcel=b.dataset.parcel;syncInputs();draw()});
+$('tw').onclick=()=>{showTw=!showTw;$('tw').setAttribute('aria-pressed',showTw);draw()};
+$('undo').onclick=()=>travel(-1);$('redo').onclick=()=>travel(1);
+addEventListener('keydown',e=>{if(!(e.ctrlKey||e.metaKey)||e.target.type==='number')return;const k=e.key.toLowerCase();if(k==='z'){e.preventDefault();travel(e.shiftKey?1:-1)}else if(k==='y'){e.preventDefault();travel(1)}});
+$('pin').onclick=()=>{if(A){A=Ar=null}else{A=clone(S);Ar=r}$('pin').textContent=A?'Encerrar comparação':'Fixar para comparar';$('pin').setAttribute('aria-pressed',!!A);panels();draw();sweep();if(A)toast('Cenário fixado. Altere algo para ver a diferença.')};
+
+/* ---------- Painéis ---------- */
+const ROWS=[
+  ['Parcelas'],['SBCAPE','J/kg',0,r=>r.sb.cape,1500],['MLCAPE','J/kg',0,r=>r.ml.cape,1500],['MUCAPE','J/kg',0,r=>r.mu.cape,2000],['CAPE 0–3 km (ML)','J/kg',0,r=>r.ml.c3,75],['MLCIN','J/kg',0,r=>r.ml.cin],['Lifted Index (SB)','°C',1,r=>r.li,-4],
+  ['LCL (ML)','m',0,r=>r.ml.lcl],['LFC (ML)','m',0,r=>r.ml.lfc],['EL (ML)','m',0,r=>r.ml.el],['DCAPE','J/kg',0,r=>r.dcape,1000],
+  ['Ambiente'],['Água precipitável','mm',0,r=>r.pw,45],['Gradiente 0–3 km','°C/km',1,r=>r.lr03,7.5],['Gradiente 700–500 hPa','°C/km',1,r=>r.lr75,7],['Temperatura em 500 hPa','°C',1,r=>r.t5],['Nível de 0 °C','m',0,r=>r.frz==null?null:r.frz*1000],['Zona de −10 a −30 °C','m',0,r=>r.hgz*1000],['Índice K','',0,r=>r.k,35],['Total Totals','',0,r=>r.tt,50],
+  ['Vento'],['Cisalhamento 0–1 km','m/s',1,r=>r.s1,10],['Cisalhamento 0–6 km','m/s',1,r=>r.s6,20],['Cisalhamento efetivo','m/s',1,r=>r.ebwd,20],['SRH 0–1 km','m²/s²',0,r=>r.srh1,'abs100'],['SRH 0–3 km','m²/s²',0,r=>r.srh3,'abs200'],['SRH efetiva','m²/s²',0,r=>r.esrh,'abs150'],['Vento médio 0–6 km','m/s',1,r=>r.mwind],
+  ['Compostos'],['SCP','',1,r=>r.scp,1],['STP efetivo','',1,r=>r.stpE,1],['STP fixo','',1,r=>r.stpF,1],['SHIP','',1,r=>r.ship,1],['DCP','',1,r=>r.dcp,2],['EHI 0–1 km','',1,r=>r.ehi1,1],['EHI 0–3 km','',1,r=>r.ehi3,2],['WMAXSHEAR','m²/s²',0,r=>r.wms,500]];
+const hot=(v,t)=>v!=null&&t!=null&&(typeof t==='string'?Math.abs(v)>=+t.slice(3):t<0?v<=t:v>=t);
+function panels(){
+  $('mode').textContent=r.mode;$('why').textContent=r.why;$('init').textContent=nf(r.init)+'%';$('overall').textContent=nf(r.overall);$('mini').textContent=`${r.mode}. Geral ${nf(r.overall)}, iniciar ${nf(r.init)}%`;
+  if(!$('hazards').children.length)for(const k in r.H){const b=document.createElement('button');b.className='haz';b.dataset.k=k;b.innerHTML='<span class="t"></span><span class="pips" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="n num"></span><span class="lv"></span><span class="lim"></span>';b.onclick=()=>{sel=k;panels()};$('hazards').append(b)}
+  for(const b of $('hazards').children){const k=b.dataset.k,h=r.H[k],l=lvl(h.x),q=c=>b.querySelector(c),w=h.i.reduce((a,c)=>c.f<a.f?c:a);
+    b.setAttribute('aria-pressed',k===sel);q('.t').textContent=h.t;q('.n').textContent=nf(h.x);q('.lv').textContent=LV4[l][0];
+    q('.pips').querySelectorAll('i').forEach((e,i)=>e.style.background=i<=l?`var(${LV4[l][1]})`:'');
+    q('.lim').textContent=(w.f>=.75?'Sem fator limitante claro':`Mais limita: ${w.n}, ${w.v}`)+(Ar?`. Fixado: ${nf(Ar.H[k].x)}`:'')}
+  const h=r.H[sel];$('det-t').textContent=`Ingredientes: ${h.t}`;$('det-d').textContent=h.d;
+  $('det').innerHTML=h.i.map(c=>`<div class="ing"><div class="r"><span>${c.n}</span><b class="num">${c.v}</b></div><div class="track"><i style="width:${(c.f*100).toFixed(0)}%"></i></div></div>`).join('')+'<p class="pad small sec" style="padding-top:10px">Barra cheia: ingrediente já em nível amplamente favorável.</p>';
+  $('idx').innerHTML=`<thead><tr><th>Índice</th>${Ar?'<th>Fixado</th>':''}<th>${Ar?'Atual':'Valor'}</th>${Ar?'<th>Diferença</th>':''}</tr></thead><tbody>`+ROWS.map(([n,u,d,f,t])=>{
+    if(!f)return `<tr class="gh"><td colspan="${Ar?4:2}">${n}</td></tr>`;
+    const v=f(r),a=Ar&&f(Ar),df=Ar&&v!=null&&a!=null?v-a:null;
+    return `<tr><td>${n}</td>${Ar?`<td class="num">${nf(a,d)}</td>`:''}<td class="num"><span class="${hot(v,t)?'hot':''}">${nf(v,d)}</span> <span class="sec small">${v==null?'':u}</span></td>${Ar?`<td class="num">${df==null?'—':(df>.5*10**-d?'+':'')+nf(df,d)}</td>`:''}</tr>`}).join('')+'</tbody>'}
+
+/* ---------- Canvas ---------- */
+const F='12px system-ui,"Segoe UI",sans-serif',C={ink:'#e9eef4',ink2:'#a3b0bf',grid:'#26303c',axis:'#46566a',bg:'#121922'};
+function ctxOf(cv){const w=cv.clientWidth,h=cv.clientHeight,d=devicePixelRatio||1;if(cv.width!==Math.round(w*d)||cv.height!==Math.round(h*d)){cv.width=Math.round(w*d);cv.height=Math.round(h*d)}
+  const c=cv.getContext('2d');c.setTransform(d,0,0,d,0,0);c.fillStyle=C.bg;c.fillRect(0,0,w,h);c.font=F;c.lineJoin='round';return {c,w,h}}
+function path(c,pts,col,lw,dash=[]){c.beginPath();let on=false;for(const q of pts){if(!q||!isFinite(q[0])){on=false;continue}on?c.lineTo(q[0],q[1]):c.moveTo(q[0],q[1]);on=true}c.strokeStyle=col;c.lineWidth=lw;c.setLineDash(dash);c.stroke();c.setLineDash([])}
+function text(c,s,x,y,col=C.ink2,al='left',halo){c.textAlign=al;if(halo){c.lineWidth=4;c.strokeStyle=C.bg;c.strokeText(s,x,y)}c.fillStyle=col;c.fillText(s,x,y)}
+function handle(c,x,y,col,on){c.beginPath();c.arc(x,y,on?7:4.5,0,7);c.fillStyle=C.bg;c.fill();c.lineWidth=2;c.strokeStyle=col;c.stroke()}
+
+const PT=120,PB=1050;let K={};
+const MOIST=[-10,0,8,16,24,32].map(t0=>{const a=[];let tk=t0+273.15,p=1000;a.push([PB,moistStep(1000,tk,PB)-273.15],[1000,t0]);while(p>PT+5){const n=p-20;tk=moistStep(p,tk,n);p=n;a.push([p,tk-273.15])}return a});
+function drawSkew(){
+  const {c,w,h}=ctxOf($('skew')),l=42,rr=w-62,t=8,b=h-26,pw=rr-l,ph=b-t,X0=-30,X1=45,sk=pw/ph*.82;
+  const Y=p=>t+Math.log(p/PT)/Math.log(PB/PT)*ph,X=(T,y)=>l+(T-X0)/(X1-X0)*pw+(b-y)*sk,Ti=(x,y)=>(x-l-(b-y)*sk)/pw*(X1-X0)+X0,Pi=y=>PT*(PB/PT)**((y-t)/ph);
+  K={X,Y,Ti,Pi,l,rr,t,b};const pt=(T,p)=>{const y=Y(p);return [X(T,y),y]};
+  c.save();c.beginPath();c.rect(l,t,pw,ph);c.clip();
+  for(let T=-110;T<=40;T+=10)path(c,[pt(T,PB),pt(T,PT)],T===0?'#4c6078':C.grid,T===0?1.4:1);
+  for(let th=270;th<=430;th+=20){const q=[];for(let p=PB;p>=PT;p-=30)q.push(pt(th*(p/1000)**KAP-273.15,p));path(c,q,'#33291f',1)}
+  for(const m of MOIST)path(c,m.map(a=>pt(a[1],a[0])),'#1f3a35',1);
+  for(const g of [2,4,8,14,20])path(c,[1050,900,750,600].map(p=>pt(tdFromE(eFromW(p,g/1000)),p)),'#2b3b2b',1,[2,4]);
+  for(let p=200;p<=1000;p+=100)path(c,[[l,Y(p)],[rr,Y(p)]],C.grid,1);
+  const s=r.s,q=r[parcel],line=(a,k=1)=>{const o=[];for(let i=0;i<NZ&&s.p[i]>=PT;i+=k)o.push(pt(a[i],s.p[i]));return o};
+  // CAPE / CIN pela temperatura virtual, desenhadas entre parcela e ambiente
+  if(q.lfc!=null)for(let i=q.i0+1;i<NZ&&s.p[i]>=PT;i++){const z=s.z[i]*1000,pos=q.b[i]>0&&z>q.lfc&&z<=q.el+50,neg=q.b[i]<0&&z<=q.lfc;if(!pos&&!neg)continue;
+    c.beginPath();[[s.t[i-1],i-1],[s.t[i],i],[q.tp[i],i],[q.tp[i-1],i-1]].forEach(([T,j],n)=>{const a=pt(T,s.p[j]);n?c.lineTo(...a):c.moveTo(...a)});c.fillStyle=pos?'rgba(231,102,36,.32)':'rgba(51,140,237,.4)';c.fill()}
+  if(Ar){const g=a=>{const o=[];for(let i=0;i<NZ&&Ar.s.p[i]>=PT;i++)o.push(pt(a[i],Ar.s.p[i]));return o};path(c,g(Ar.s.t),'#7d8b9b',1.5,[5,3]);path(c,g(Ar.s.td),'#7d8b9b',1.5,[5,3])}
+  if(showTw){const o=[];for(let i=0;i<NZ&&s.p[i]>=PT;i+=5)o.push(pt(wetBulb(s.p[i],s.t[i],s.td[i]),s.p[i]));path(c,o,'#338ced',1.5)}
+  path(c,line(s.td),'#0aac23',2.5);path(c,line(s.t),'#eb6263',2.5);path(c,line(q.tp),'#efefef',1.8,[6,4]);
+  // Níveis
+  const lab=[];for(const [n,z] of [['LCL',q.lcl],['LFC',q.lfc],['EL',q.el]]){if(z==null)continue;const y=Y(atZ(s,s.p,z/1000));if(y<t)continue;let ly=y;while(lab.some(a=>Math.abs(a-ly)<14))ly-=14;lab.push(ly);const e=n==='EL';path(c,e?[[rr-22,y],[rr,y]]:[[l,y],[l+22,y]],C.ink,2);text(c,`${n} ${nf(z)} m`,e?rr-27:l+27,ly+4,C.ink,e?'right':'left',1)}
+  const lb=(a,n,dx)=>{const y=Y(s.p[0]*.985);text(c,n,X(atZ(s,a,.13),y)+dx,y+4,C.ink,dx<0?'right':'left',1)};lb(s.t,'T',11);lb(s.td,'Td',-11);
+  K.n=[];TZ.forEach((z,i)=>{const p=atZ(s,s.p,z);if(p<PT)return;for(const [k,a,col] of [['dD',s.td,'#0aac23'],['dT',s.t,'#eb6263']]){const [x,y]=pt(atZ(s,a,z),p);K.n.push({k,i,x,y,z,p});handle(c,x,y,col,drag&&drag.k===k&&drag.i===i)}});
+  if(hz!=null){const y=Y(atZ(s,s.p,hz));path(c,[[l,y],[rr,y]],'#9fb0c2',1)}
+  c.restore();
+  c.strokeStyle=C.axis;c.lineWidth=1;c.strokeRect(l,t,pw,ph);
+  for(let p=200;p<=1000;p+=100)text(c,p,l-6,Y(p)+4,C.ink2,'right');
+  text(c,'hPa',l-6,b+18,C.ink2,'right');
+  for(let T=-20;T<=40;T+=10)text(c,T+(T===40?' °C':''),X(T,b),b+18,C.ink2,'center');
+  const bx=rr+31;path(c,[[bx,t],[bx,b]],C.grid,1);
+  for(const p of [1000,925,850,700,600,500,400,300,250,200,150])if(p<=s.p[0]){const z=zAtP(s,p);barb(c,bx,Y(p),atZ(s,s.u,z),atZ(s,s.v,z))}
+  text(c,'nós',bx,b+18,C.ink2,'center')}
+// Bandeirolas viradas para o lado da baixa pressão, conforme o hemisfério
+function barb(c,x,y,u,v){const ms=Math.hypot(u,v);let k=Math.round(ms*1.94384/5)*5;if(k<5){c.beginPath();c.arc(x,y,3,0,7);c.strokeStyle=C.ink2;c.lineWidth=1.2;c.stroke();return}
+  const fx=u/ms,fy=-v/ms,sd=S.hemi==='S'?-1:1,px=-v/ms*sd,py=-u/ms*sd,Ln=24,at=(d,a)=>[x-fx*(d+a*.3)+px*a,y-fy*(d+a*.3)+py*a];
+  path(c,[[x,y],at(Ln,0)],C.ink,1.3);let d=Ln;const only5=k<10;
+  while(k>=50){c.beginPath();c.moveTo(...at(d,0));c.lineTo(...at(d-2,10));c.lineTo(...at(d-6,0));c.fillStyle=C.ink;c.fill();d-=8;k-=50}
+  while(k>=10){path(c,[at(d,0),at(d,10)],C.ink,1.3);d-=4;k-=10}
+  if(k>=5){if(only5)d-=4;path(c,[at(d,0),at(d,5.5)],C.ink,1.3)}}
+
+let Hd={},hr=40;
+const LAY=[[0,1,'#338ced'],[1,3,'#e76624'],[3,6,'#00a888'],[6,12,'#d28e05']];
+function drawHodo(){
+  const {c,w,h}=ctxOf($('hodo')),s=r.s,R=Math.min(w,h)/2-16;
+  // O centro acompanha o perfil para aproveitar a área; congela durante o arraste
+  if(!drag){let a=0,b=0,cc=0,d=0;for(const [u,v] of [...s.wn,r.L,r.R]){a=Math.min(a,u);b=Math.max(b,u);cc=Math.min(cc,v);d=Math.max(d,v)}
+    Hd.cu=(a+b)/2;Hd.cv=(cc+d)/2;hr=Math.max(14,(b-a)/2*R/(w/2-34),(d-cc)/2*R/(h/2-34))}
+  const k=R/hr,X=u=>w/2+(u-Hd.cu)*k,Y=v=>h/2-(v-Hd.cv)*k;Object.assign(Hd,{X,Y,U:x=>(x-w/2)/k+Hd.cu,V:y=>Hd.cv-(y-h/2)/k});
+  const step=hr>35?20:10;for(let q=step;q<=120;q+=step){c.beginPath();c.arc(X(0),Y(0),q*k,0,7);c.strokeStyle=C.grid;c.lineWidth=1;c.stroke()}
+  path(c,[[0,Y(0)],[w,Y(0)]],C.axis,1);path(c,[[X(0),0],[X(0),h]],C.axis,1);
+  for(let q=step;q<=120;q+=step){for(const [a,b2] of [[q,0],[-q,0]])if(X(a)>16&&X(a)<w-30)text(c,q+(q===step&&a>0?' m/s':''),X(a)+3,Y(0)+14)}
+  const P=(a,b)=>{const o=[];for(let z=a;z<=b+1e-9;z+=.1)o.push([X(atZ(s,s.u,z)),Y(atZ(s,s.v,z))]);return o};
+  c.beginPath();c.moveTo(X(r.c[0]),Y(r.c[1]));P(0,3).forEach(a=>c.lineTo(...a));c.closePath();c.fillStyle='rgba(152,135,239,.22)';c.fill();
+  if(Ar){const o=[];for(let z=0;z<=12;z+=.1)o.push([X(atZ(Ar.s,Ar.s.u,z)),Y(atZ(Ar.s,Ar.s.v,z))]);path(c,o,'#7d8b9b',1.5,[5,3])}
+  for(const [a,b,col] of LAY)path(c,P(a,b),col,3);
+  const mk=(q,n)=>{const x=X(q[0]),y=Y(q[1]);path(c,[[x-4,y],[x+4,y]],C.ink2,1.5);path(c,[[x,y-4],[x,y+4]],C.ink2,1.5);text(c,n,x+7,y+13,C.ink2,'left',1)};
+  mk(r.L,'esq.');mk(r.R,'dir.');mk(r.m,'médio');
+  Hd.n=[];s.wn.forEach(([u,v],i)=>{const x=X(u),y=Y(v),col=LAY.find(a=>WZ[i]<=a[1])[2];Hd.n.push({i,x,y});handle(c,x,y,col,drag&&drag.k==='w'&&drag.i===i);if(WZ[i]!==.5&&WZ[i]!==2)text(c,WZ[i]+' km',x>w-52?x:x+9,x>w-52?y-12:y-7,C.ink,x>w-52?'center':'left',1)});
+  const mx=X(r.c[0]),my=Y(r.c[1]);Hd.m=[mx,my];path(c,[[X(0),Y(0)],[mx,my]],C.ink,1.2,[3,3]);c.beginPath();c.arc(mx,my,9,0,7);c.fillStyle=C.ink;c.fill();c.font='bold '+F;text(c,'M',mx,my+4,'#111','center');c.font=F;
+  if(hz!=null&&hz<=12){c.beginPath();c.arc(X(atZ(s,s.u,hz)),Y(atZ(s,s.v,hz)),7,0,7);c.strokeStyle=C.ink;c.lineWidth=2.5;c.stroke()}}
+
+function readout(){const s=r.s,e=$('readout');
+  if(hz==null){e.innerHTML='<span>Passe o cursor pelos gráficos para ler cada nível. Os dois ficam sincronizados.</span>';return}
+  const g=a=>atZ(s,a,hz),p=g(s.p),t=g(s.t),td=g(s.td),u=g(s.u),v=g(s.v),dir=(Math.atan2(-u,-v)*180/Math.PI+360)%360,sp=Math.hypot(u,v);
+  e.innerHTML=[['',`${nf(p)} hPa, ${nf(hz,1)} km`],['T',nf(t,1)+' °C'],['Td',nf(td,1)+' °C'],['UR',nf(100*es(td)/es(t))+'%'],['θe',nf(thetaE(p,t,td))+' K'],['Parcela',isFinite(g(r[parcel].tp))?nf(g(r[parcel].tp),1)+' °C':'—'],['Vento',`${nf(dir)}° a ${nf(sp,1)} m/s (${nf(sp*1.94384)} nós)`]].map(([a,b])=>`<span>${a} <b style="color:var(--ink)">${b}</b></span>`).join('')}
+
+/* ---------- Interação nos gráficos ---------- */
+let drag=null;
+const xy=(cv,e)=>{const b=cv.getBoundingClientRect();return [e.clientX-b.left,e.clientY-b.top]};
+const near=(a,x,y,d)=>{let m=null;for(const n of a){const q=Math.hypot(n.x-x,n.y-y);if(q<d){d=q;m=n}}return m};
+const hitS=(x,y,d=14)=>{const n=near(K.n||[],x,y,d);return n&&{...n}};
+const hitH=(x,y,d=14)=>{if(Math.hypot(Hd.m[0]-x,Hd.m[1]-y)<d)return {k:'m'};const n=near(Hd.n||[],x,y,d);return n&&{k:'w',i:n.i}};
+function moveS(x){const n=drag,T=Math.round(K.Ti(x,n.y)*10)/10;
+  if(n.i===0)setP(n.k==='dT'?'t2m':'td2m',T-S[n.k][0]);
+  else{const b=atZ(r.s,n.k==='dT'?r.s.bt:r.s.btd,n.z);S[n.k][n.i]=clamp(T-b,-25,25);if(n.k==='dD'){const lim=atZ(r.s,r.s.t,n.z)-b;S.dD[n.i]=Math.min(S.dD[n.i],lim)}}}
+function moveH(x,y){const u=clamp(Hd.U(x),-90,90),v=clamp(Hd.V(y),-90,90);if(drag.k==='m')S.sm={mode:'C',u,v};else{const w=r.s.wn[drag.i];S.du[drag.i]+=u-w[0];S.dv[drag.i]+=v-w[1]}}
+function wire(cv,hit,move,hover){
+  cv.addEventListener('touchstart',e=>{const [x,y]=xy(cv,e.touches[0]);if(hit(x,y,24))e.preventDefault()},{passive:false});
+  cv.addEventListener('pointerdown',e=>{const [x,y]=xy(cv,e);drag=hit(x,y,e.pointerType==='touch'?24:14);if(drag){cv.setPointerCapture(e.pointerId);cv.style.cursor='grabbing'}hover(x,y);draw()});
+  cv.addEventListener('pointermove',e=>{const [x,y]=xy(cv,e);if(drag){move(x,y);preset=null;syncInputs();update()}else cv.style.cursor=hit(x,y)?'grab':'';hover(x,y);draw()});
+  const end=()=>{if(!drag)return;drag=null;cv.style.cursor='';commit();draw()};
+  cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);
+  cv.addEventListener('pointerleave',()=>{if(!drag){hz=null;draw()}})}
+wire($('skew'),hitS,moveS,(x,y)=>{hz=drag?drag.z:y>=K.t&&y<=K.b?clamp(zAtP(r.s,K.Pi(y)),0,16):null});
+wire($('hodo'),hitH,moveH,(x,y)=>{let m=1e9,z=null;for(let q=0;q<=12;q+=.1){const d=Math.hypot(Hd.X(atZ(r.s,r.s.u,q))-x,Hd.Y(atZ(r.s,r.s.v,q))-y);if(d<m){m=d;z=q}}hz=m<40?z:null});
+
+/* ---------- Sensibilidade ---------- */
+const SY={mlcape:['MLCAPE','J/kg',0,r=>r.ml.cape],mlcin:['MLCIN','J/kg',0,r=>r.ml.cin],scp:['SCP','',1,r=>r.scp],stp:['STP efetivo','',1,r=>r.stpE],ship:['SHIP','',1,r=>r.ship],dcape:['DCAPE','J/kg',0,r=>r.dcape],dcp:['DCP','',1,r=>r.dcp],srh3:['SRH 0–3 km','m²/s²',0,r=>r.srh3],pw:['Água precipitável','mm',0,r=>r.pw],init:['Chance relativa de iniciar','%',0,r=>r.init],ov:['Índice geral','',0,r=>r.overall]};
+$('sx').innerHTML=Object.entries(PARAMS).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join('');$('sy').innerHTML=Object.entries(SY).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join('');
+$('sx').value='td2m';$('sy').value='mlcape';$('sx').onchange=$('sy').onchange=()=>sweep();
+let sw=null,shx=null;
+function sweepOf(st,k,f){const [,,a,b]=PARAMS[k],o=[];for(let i=0;i<=24;i++){const x=a+(b-a)*i/24,q={...st,p:{...st.p,[k]:x}};if(k==='td2m'&&x>st.p.t2m)break;if(k==='t2m'&&x<st.p.td2m)continue;o.push([x,f(compute(q))])}return o}
+function sweep(){const k=$('sx').value,y=SY[$('sy').value];sw={k,y,a:sweepOf(S,k,y[3]),b:A?sweepOf(A,k,y[3]):null,cur:[S.p[k],y[3](r)]};
+  const v=sw.a.map(q=>q[1]),lo=Math.min(...v),hi=Math.max(...v),im=v.indexOf(hi),un=y[1]?' '+y[1]:'';
+  $('sens-n').textContent=hi-lo<.5*10**-y[2]?`${y[0]} não responde a este controle no cenário atual.`:`${y[0]} varia de ${nf(lo,y[2])} a ${nf(hi,y[2])}${un}. O máximo ocorre com ${PARAMS[k][0].toLowerCase()} em ${nf(sw.a[im][0],1)} ${PARAMS[k][1]}.`;drawSens()}
+function nice(lo,hi){const raw=(hi-lo||1)/4,m=10**Math.floor(Math.log10(raw)),s=[1,2,2.5,5,10].find(f=>f*m>=raw)*m;return [Math.floor(lo/s)*s,Math.ceil(hi/s)*s,s]}
+function drawSens(){if(!sw)return;const {c,w,h}=ctxOf($('sens')),[,u,a,b]=PARAMS[sw.k],l=54,rr=w-18,t=16,bt=h-40,all=[...sw.a,...(sw.b||[]),sw.cur].map(q=>q[1]);
+  const [y0,y1,st]=nice(Math.min(0,...all),Math.max(0,...all)),X=x=>l+(x-a)/(b-a)*(rr-l),Y=y=>bt-(y-y0)/(y1-y0)*(bt-t),dg=st<1?st<.1?2:1:0;sw.X=X;
+  for(let y=y0;y<=y1+st/2;y+=st){path(c,[[l,Y(y)],[rr,Y(y)]],Math.abs(y)<st/1e6?C.axis:C.grid,1);text(c,nf(y,dg),l-7,Y(y)+4,C.ink2,'right')}
+  for(let i=0;i<=4;i++){const x=a+(b-a)*i/4;text(c,nf(x,b-a<=8?1:0),X(x),bt+17,C.ink2,'center')}
+  text(c,`${PARAMS[sw.k][0]} (${u})`,(l+rr)/2,h-6,C.ink2,'center');
+  if(sw.b){path(c,sw.b.map(q=>[X(q[0]),Y(q[1])]),'#7d8b9b',1.5,[5,3])}
+  path(c,sw.a.map(q=>[X(q[0]),Y(q[1])]),'#338ced',2);
+  let q=sw.cur,n='atual';if(shx!=null){q=sw.a.reduce((m,p)=>Math.abs(p[0]-shx)<Math.abs(m[0]-shx)?p:m);n='';path(c,[[X(q[0]),t],[X(q[0]),bt]],C.axis,1)}
+  const x=X(q[0]),y=Y(q[1]);c.beginPath();c.arc(x,y,5,0,7);c.fillStyle='#338ced';c.fill();c.lineWidth=2;c.strokeStyle=C.bg;c.stroke();
+  text(c,(n?n+': ':nf(q[0],1)+' '+u+': ')+nf(q[1],sw.y[2])+' '+sw.y[1],x+(x>w*.6?-9:9),Math.max(t+4,y-9),C.ink,x>w*.6?'right':'left',1)}
+$('sens').addEventListener('pointermove',e=>{if(!sw)return;const [,,a,b]=PARAMS[sw.k];shx=a+(xy($('sens'),e)[0]-54)/($('sens').clientWidth-72)*(b-a);drawSens()});
+$('sens').addEventListener('pointerleave',()=>{shx=null;drawSens()});
+
+/* ---------- Exportação e link ---------- */
+let tt;function toast(m){$('toast').textContent=m;$('toast').classList.add('on');clearTimeout(tt);tt=setTimeout(()=>$('toast').classList.remove('on'),2600)}
+function save(blob,n){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=n;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
+$('share').onclick=async()=>{const rd=x=>+x.toFixed(2),o={p:S.p,T:S.dT.map(rd),D:S.dD.map(rd),u:S.du.map(rd),v:S.dv.map(rd),h:S.hemi,m:[S.sm.mode,rd(S.sm.u),rd(S.sm.v)]};
+  const url=location.href.split('#')[0]+'#'+btoa(JSON.stringify(o));
+  try{await navigator.clipboard.writeText(url);toast('Link copiado com o cenário atual.')}catch{prompt('Copie o link do cenário:',url)}};
+function fromHash(){try{const o=JSON.parse(atob(location.hash.slice(1))),q=fresh();const N=(x,a,b,d=0)=>typeof x==='number'&&isFinite(x)?clamp(x,a,b):d;
+  for(const k in PARAMS)q.p[k]=N(o.p[k],PARAMS[k][2],PARAMS[k][3],DEF[k]);q.p.td2m=Math.min(q.p.td2m,q.p.t2m);
+  const arr=(a,n,m)=>Array.from({length:n},(_,i)=>N(a?.[i],-m,m));q.dT=arr(o.T,TZ.length,25);q.dD=arr(o.D,TZ.length,25);q.du=arr(o.u,WZ.length,120);q.dv=arr(o.v,WZ.length,120);
+  q.hemi=o.h==='N'?'N':'S';q.sm={mode:'LRMC'.includes(o.m[0])&&o.m[0]?.length===1?o.m[0]:'L',u:N(o.m[1],-90,90),v:N(o.m[2],-90,90)};return q}catch{return null}}
+$('png').onclick=()=>{hz=null;drawSkew();drawHodo();const a=$('skew'),b=$('hodo'),d=devicePixelRatio||1,g=16*d,hd=64*d,o=document.createElement('canvas'),stack=innerWidth<=1180;
+  o.width=(stack?Math.max(a.width,b.width):a.width+b.width+g)+2*g;o.height=hd+(stack?a.height+b.height+g:Math.max(a.height,b.height))+34*d;const c=o.getContext('2d');
+  c.fillStyle='#0c1117';c.fillRect(0,0,o.width,o.height);c.fillStyle=C.ink;c.font=`600 ${18*d}px system-ui`;c.fillText(r.mode,g,26*d);c.font=`${12.5*d}px system-ui`;c.fillStyle=C.ink2;
+  c.fillText(`MLCAPE ${nf(r.ml.cape)} J/kg   MLCIN ${nf(r.ml.cin)} J/kg   Cis. 0–6 km ${nf(r.s6)} m/s   SRH 0–3 km ${nf(r.srh3)} m²/s²   SCP ${nf(r.scp,1)}   STP ${nf(r.stpE,1)}   SHIP ${nf(r.ship,1)}`,g,48*d,o.width-2*g);
+  c.drawImage(a,g,hd);stack?c.drawImage(b,g,hd+a.height+g):c.drawImage(b,a.width+2*g,hd);c.fillText('TempoOeste. Sondagem sintética, uso didático. Simulador de Ambiente Convectivo.',g,o.height-12*d,o.width-2*g);
+  o.toBlob(x=>{save(x,'ambiente_convectivo.png');toast('Imagem gerada.')})};
+$('csv').onclick=()=>{const s=r.s,o=['pressao_hPa;altura_m;T_C;Td_C;direcao_graus;velocidade_ms'],f=(x,d)=>x.toFixed(d).replace('.',',');for(let i=0;i<NZ;i+=5)o.push([f(s.p[i],1),f(s.z[i]*1000,0),f(s.t[i],1),f(s.td[i],1),f((Math.atan2(-s.u[i],-s.v[i])*180/Math.PI+360)%360,0),f(Math.hypot(s.u[i],s.v[i]),1)].join(';'));
+  save(new Blob(['\ufeff'+o.join('\r\n')],{type:'text/csv;charset=utf-8'}),'sondagem_sintetica.csv');toast('CSV gerado.')};
+
+new ResizeObserver(()=>{draw();drawSens()}).observe(document.querySelector('.main'));
+const init=()=>{if(r&&(location.hash==='#sobre'||location.hash.length<2))return;const h=location.hash.length>1&&fromHash();if(h){S=h;preset=null}else{preset='Supercélula';S=fresh(PRESETS[preset][1])}syncInputs();update();commit()};
+addEventListener('hashchange',init);init();
+})();
+</script>
+</body>
+</html>
