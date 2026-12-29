@@ -235,6 +235,7 @@ a{color:var(--accent)}
       <p>Os limiares dos índices compostos foram desenvolvidos sobretudo com dados dos Estados Unidos. Aplique com cautela à América do Sul.</p>
       <p><a href="https://www.weather.gov/spotterguide/ingredients" target="_blank" rel="noopener">Ingredientes de tempestades (NWS)</a> · <a href="https://vlab.noaa.gov/web/oclo/nsharp-hail-and-tornado-reference" target="_blank" rel="noopener">Granizo e tornado (NOAA)</a> · <a href="https://www.nssl.noaa.gov/education/svrwx101/floods/forecasting/" target="_blank" rel="noopener">Chuva e enchentes (NSSL)</a> · <a href="https://www.weather.gov/grb/efscale" target="_blank" rel="noopener">Escala EF (NWS)</a></p>
     </details>
+    <p class="notes small" id="visitas" hidden><b class="num" id="visitas-n" style="color:var(--ink)"></b> <span id="visitas-t"></span> ao site. A contagem é aproximada e usa o serviço externo Abacus.</p>
   </main>
 </div>
 <div id="mini" class="num" aria-hidden="true"></div><div id="toast" role="status"></div>
@@ -646,6 +647,23 @@ $('csv').onclick=()=>{const s=r.s,o=['pressao_hPa;altura_m;T_C;Td_C;direcao_grau
 new ResizeObserver(()=>{draw();drawSens()}).observe(document.querySelector('.main'));
 const init=()=>{if(r&&(location.hash==='#sobre'||location.hash.length<2))return;const h=location.hash.length>1&&fromHash();if(h){S=h;preset=null}else{preset='Supercélula';S=fresh(PRESETS[preset][1])}syncInputs();update();commit()};
 addEventListener('hashchange',init);init();
+})();
+</script>
+<script>
+/* Contador de visitas: soma 1 por aba aberta (recarregar não soma). Fora do site oficial usa uma chave de teste.
+   Se o serviço falhar, a linha continua escondida e o simulador funciona normalmente. */
+(async()=>{
+  const chave=location.hostname==='tempooeste.github.io'?'simulador':'simulador-teste';
+  let contada=false;try{contada=sessionStorage.getItem('visita')==='1'}catch{}
+  try{
+    const resp=await fetch(`https://abacus.jasoncameron.dev/${contada?'get':'hit'}/tempooeste/${chave}`,{cache:'no-store',referrerPolicy:'no-referrer'});
+    if(!resp.ok)return;
+    const n=(await resp.json()).value;if(!Number.isFinite(n))return;
+    try{sessionStorage.setItem('visita','1')}catch{}
+    document.getElementById('visitas-n').textContent=n.toLocaleString('pt-BR');
+    document.getElementById('visitas-t').textContent=n===1?'visita':'visitas';
+    document.getElementById('visitas').hidden=false;
+  }catch{}
 })();
 </script>
 </body>
